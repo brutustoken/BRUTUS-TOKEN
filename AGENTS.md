@@ -244,3 +244,30 @@ const ok   = receipt.result === true;
 | `src/pages/BRST-Proxy.jsx:1908` | `approve()` | TRC-20 approval before swap |
 | `src/pages/BRST-Proxy.jsx:864` | admin whitelist | Simple address param |
 | `src/pages/EBOT.jsx:_executeBulkSend` | bulk TRC-20 + TRX | Both transfer types with progress tracking |
+
+---
+
+## Agent Workflows (Kilo)
+
+The `.kilo/` directory contains standardized workflows for all contributors:
+
+### Agents (`.kilo/agent/`)
+
+| Agent | Purpose | When to Use |
+|---|---|---|
+| `frontend.md` | React/Vite/TRON patterns | Pages, components, hooks, services, routing, i18n |
+| `contracts.md` | Solidity contract management | Adding contracts, ABIs, addresses |
+| `backend.md` | Express server patterns | Routes, controllers, API integrations |
+
+### Commands (`.kilo/command/`)
+
+| Command | Purpose | Invocation |
+|---|---|---|
+| `new-page.md` | Scaffold a new page with routing + i18n | `/new-page PageName` |
+| `add-contract.md` | Add a new contract ABI + address | `/add-contract ContractName` |
+| `fix-transaction.md` | Fix wrong signing patterns | `/fix-transaction` |
+| `add-translation.md` | Add i18n keys to all locales | `/add-translation` |
+| `add-component.md` | Create shared UI component | `/add-component ComponentName` |
+| `run-build.md` | Build and verify output | `/run-build` |
+
+All agents and commands enforce the same patterns documented in this file. No contributor (human or AI) should deviate from these workflows.
