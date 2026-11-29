@@ -7,8 +7,6 @@ import * as am5 from "@amcharts/amcharts5";
 import * as am5xy from "@amcharts/amcharts5/xy";
 import am5themes_Animated from "@amcharts/amcharts5/themes/Animated";
 
-import { config } from "../config/env";
-
 import utils from "../services";
 import Alert from "../components/Alert";
 
@@ -88,14 +86,10 @@ const BrutComponent = (props) => {
 
     intervalRef.current = setInterval(() => {
       if (Date.now() >= nextUpdateRef.current) {
-        if (!props.contrato.ready) {
-          nextUpdateRef.current = Date.now() + 3 * 1000;
-        } else {
-          nextUpdateRef.current = Date.now() + 60 * 1000;
-        }
+        nextUpdateRef.current = Date.now() + 120 * 1000;
         estado();
       }
-    }, 3 * 1000);
+    }, 60 * 1000);
 
     return () => {
       isMountedRef.current = false;
@@ -159,61 +153,8 @@ const BrutComponent = (props) => {
     );
     cursor.lineY.set("visible", false);
 
-    // Generate random data
-    let value = 0;
-    let previousValue = value;
-    let downColor = root.interfaceColors.get("negative");
-    let upColor = root.interfaceColors.get("positive");
-    let color;
-    let previousColor;
-    let previousDataObj;
-
-    function generateData(data) {
-      value = data.value;
-      let date = data.date;
-
-      if (value >= previousValue) {
-        color = upColor;
-      } else {
-        color = downColor;
-      }
-      previousValue = value;
-
-      let dataObj = { date, value, color }; // color will be used for tooltip background
-
-      // only if changed
-      if (color !== previousColor) {
-        if (!previousDataObj) {
-          previousDataObj = dataObj;
-        }
-        previousDataObj.strokeSettings = { stroke: color };
-      }
-
-      previousDataObj = dataObj;
-      previousColor = color;
-
-      return dataObj;
-    }
-
-    async function generateDatas(count) {
-      let consulta = (
-        await (
-          await fetch(
-            config.BRUTUS_API +
-              "chartdata/brut?temporalidad=" +
-              temporalidad +
-              "&limite=" +
-              count,
-          )
-        ).json()
-      ).Data;
-      let data = [];
-
-      for (var i = consulta.length - 1; i >= 0; --i) {
-        data.push(generateData(consulta[i]));
-      }
-
-      return data;
+    async function generateDatas() {
+      return [];
     }
 
     // Create axes
@@ -620,55 +561,7 @@ const BrutComponent = (props) => {
   };
 
   const consultarPrecio = async () => {
-    let apiUrl = config.PRICE;
-
-    let response;
-    let cambio = 0;
-
-    let precio;
-    try {
-      response = await fetch(apiUrl)
-        .then((res) => {
-          return res.json();
-        })
-        .catch((error) => {
-          console.error(error);
-        });
-      precio = response.Data.usd;
-      cambio = response.Data.v24h;
-    } catch (err) {
-      console.log(err);
-      precio = state.precioBRUT;
-      cambio = state.cambio24h;
-    }
-
-    let market = 0;
-    let tokens = 0;
-
-    try {
-      response = await fetch(config.market_brut)
-        .then((res) => {
-          return res.json();
-        })
-        .catch((error) => {
-          console.error(error);
-        });
-      market = response.marketcap.usdt;
-      tokens = response.circulatingSupply;
-    } catch (err) {
-      console.log(err);
-      market = state.enBrutus;
-      tokens = state.tokensEmitidos;
-    }
-
-    setStatePartial({
-      cambio24h: new BigNumber(cambio).dp(3).toString(10),
-      precioBRUT: new BigNumber(precio).dp(2).toString(10),
-      enBrutus: market,
-      tokensEmitidos: tokens,
-    });
-
-    return response;
+    return;
   };
   /*
     const ajustarRate = async () => {

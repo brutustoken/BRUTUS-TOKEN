@@ -433,7 +433,7 @@ const App = ({ i18n, t }) => {
 
         // Periodic state check (not connection attempt)
         if (Date.now() >= nextUpdateRef.current) {
-          nextUpdateRef.current = Date.now() + 60 * 1000;
+          nextUpdateRef.current = Date.now() + 120 * 1000;
 
           // Update estado regardless of connection status
           const adapter = getAdapter();
@@ -441,7 +441,7 @@ const App = ({ i18n, t }) => {
             estado();
           }
         }
-      }, 3000);
+      }, 60 * 1000);
     };
 
     initialize();

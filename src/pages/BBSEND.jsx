@@ -20,10 +20,6 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { withTranslation } from "react-i18next";
 import BigNumber from "bignumber.js";
 
-import { config } from "../config/env";
-import utils from "../services";
-import { useBrutusRentalPrices } from "../hooks/useBrutusRentalPrices";
-
 // ── Minimal TRC-20 ABI ─────────────────────────────────────────────────────────
 const TRC20_ABI = [
     {
@@ -124,8 +120,6 @@ function staticEstimateResources(recipients, token) {
 
 // ── Main component ─────────────────────────────────────────────────────────────
 function BulkSendPage({ tronWeb, accountAddress, isViewerMode, t }) {
-    // ── Brutus rental prices (shared hook) ──────────────────────────────────
-    const { precios } = useBrutusRentalPrices();
 
     // ── Modal state ──────────────────────────────────────────────────────────
     const [modalTitle, setModalTitle] = useState("");
@@ -147,7 +141,6 @@ function BulkSendPage({ tronWeb, accountAddress, isViewerMode, t }) {
     const [sending, setSending] = useState(false);
     const [results, setResults] = useState([]);     // per-row send results
     const [progress, setProgress] = useState(null); // { current, total, phase, step }
-    const [rentResources, setRentResources] = useState(true);
 
     // ── Energy & balance estimates ───────────────────────────────────────────
     const [exactEstimate, setExactEstimate] = useState(null);
@@ -410,12 +403,8 @@ function BulkSendPage({ tronWeb, accountAddress, isViewerMode, t }) {
             energySource: simResult.source,
         };
 
-        // Brutus unit price (SUN/energy, 5-min slot)
-        const brutusUnitSun = (() => {
-            const found = (precios.energy || []).find((p) => p.duration === "5min");
-            return found ? new BigNumber(found.UE) : new BigNumber(0);
-        })();
-        const rentalCostTRX = brutusUnitSun.times(estimate.energyNeeded).shiftedBy(-6).dp(4);
+        // Brutus unit price (SUN/energy, 5-min slot) — rental disabled
+        const brutusUnitSun = new BigNumber(0);
 
         // ── Confirmation dialog ───────────────────────────────────────────────
         showModal(
@@ -438,16 +427,6 @@ function BulkSendPage({ tronWeb, accountAddress, isViewerMode, t }) {
                     {" "}({estimate.energySource === "simulation" ? "✓ simulated" : "⚠ estimated"})
                     {" — "}total: <b>{estimate.energyNeeded.toLocaleString()}</b>
                 </span>
-                {rentResources && estimate.energyNeeded > 0 && (
-                    <>
-                        <br />
-                        <span style={{ color: "#5a2d82" }}>
-                            <i className="bi bi-lightning-charge-fill"></i>{" "}
-                            <b>Brutus rental:</b> {estimate.energyNeeded.toLocaleString()} energy
-                            (~{rentalCostTRX.toString()} TRX) will be rented first.
-                        </span>
-                    </>
-                )}
                 <br /><br />
                 <button type="button" className="btn btn-danger"
                     onClick={() => window.$("#mensaje-bbsend").modal("hide")}>
@@ -456,93 +435,12 @@ function BulkSendPage({ tronWeb, accountAddress, isViewerMode, t }) {
                 <button type="button" className="btn btn-success"
                     onClick={() => {
                         window.$("#mensaje-bbsend").modal("hide");
-                        if (rentResources && estimate.energyNeeded > 0) {
-                            _rentThenSend(estimate, tokenAddress, decimals, rows, brutusUnitSun);
-                        } else {
-                            _executeSend(tokenAddress, decimals, rows);
-                        }
+                        _executeSend(tokenAddress, decimals, rows);
                     }}>
                     Confirm <i className="bi bi-bag-check"></i>
                 </button>
             </span>,
         );
-    };
-
-    // ── Rent energy, then send ────────────────────────────────────────────────
-    const _rentThenSend = async (estimate, tokenAddress, decimals, rows, brutusUnitSun) => {
-        // Query current energy again to only rent the deficit
-        let available = 0;
-        try {
-            const res = await tronWeb.trx.getAccountResources(accountAddress);
-            available = Math.max(0, (res.EnergyLimit || 0) - (res.EnergyUsed || 0));
-        } catch (_) { /* use 0 */ }
-
-        let deficit = estimate.energyNeeded - available;
-        if (deficit <= 0) {
-            setProgress({ current: 0, total: rows.length, phase: "signing", step: "Sufficient energy — skipping rental." });
-            await new Promise((r) => setTimeout(r, 800));
-            _executeSend(tokenAddress, decimals, rows);
-            return;
-        }
-
-        deficit = deficit < 32000 ? 32000 : Math.ceil(deficit * 1.05);
-
-        setProgress({
-            current: 0, total: rows.length, phase: "renting",
-            step: `Wallet has ${available.toLocaleString()} energy — renting ${deficit.toLocaleString()} more — confirm in TronLink`,
-        });
-
-        const precioPagar = brutusUnitSun.times(deficit).shiftedBy(-6).dp(6);
-
-        try {
-            const unsigned = await tronWeb.transactionBuilder.sendTrx(
-                config.WALLET_API,
-                tronWeb.toSun(precioPagar.toNumber()),
-                accountAddress,
-            );
-            const signed = await window.tronWeb.trx.sign(unsigned).catch((e) => { throw e; });
-
-            setProgress((p) => ({ ...p, step: "Sending energy rental order to Brutus…" }));
-
-            const rentResult = await utils.rentResource(
-                accountAddress, "energy", deficit, 5, "m", precioPagar, signed, false,
-            );
-
-            if (!rentResult.result) {
-                setProgress(null);
-                showModal("Rental failed",
-                    <>
-                        Could not rent energy: {rentResult.msg || "unknown error"}
-                        <br /><br />
-                        <button type="button" className="btn btn-warning"
-                            onClick={() => { window.$("#mensaje-bbsend").modal("hide"); _executeSend(tokenAddress, decimals, rows); }}>
-                            Continue without rental
-                        </button>{" "}
-                        <button type="button" className="btn btn-danger" data-bs-dismiss="modal">Cancel</button>
-                    </>,
-                );
-                return;
-            }
-
-            setProgress((p) => ({ ...p, step: "Energy rented ✓ — waiting for on-chain propagation (3 s)…" }));
-            await new Promise((r) => setTimeout(r, 3000));
-        } catch (e) {
-            setProgress(null);
-            showModal("Rental cancelled",
-                <>
-                    {e?.message || e?.toString() || "Transaction was rejected."}
-                    <br /><br />
-                    <button type="button" className="btn btn-warning"
-                        onClick={() => { window.$("#mensaje-bbsend").modal("hide"); _executeSend(tokenAddress, decimals, rows); }}>
-                        Continue without rental
-                    </button>{" "}
-                    <button type="button" className="btn btn-danger" data-bs-dismiss="modal">Cancel</button>
-                </>,
-            );
-            return;
-        }
-
-        _executeSend(tokenAddress, decimals, rows);
     };
 
     // ── Execute all transfers ─────────────────────────────────────────────────
@@ -761,11 +659,8 @@ function BulkSendPage({ tronWeb, accountAddress, isViewerMode, t }) {
     const deficit = Math.max(0, totalEnergy - userAvailable);
     const needsRental = deficit > 0;
 
-    const brutusUnitSun = (() => {
-        const f = (precios.energy || []).find((p) => p.duration === "5min");
-        return f ? new BigNumber(f.UE) : new BigNumber(0);
-    })();
-    const brutusCostTRX = brutusUnitSun.times(deficit).shiftedBy(-6).dp(6);
+    const brutusUnitSun = new BigNumber(0);
+    const brutusCostTRX = new BigNumber(0);
     const burnCostTRX = burnSunPerEnergy.times(deficit).shiftedBy(-6).dp(6);
     const savings = burnCostTRX.minus(brutusCostTRX);
     const savingsPct = burnCostTRX.gt(0) ? savings.div(burnCostTRX).times(100).dp(1) : new BigNumber(0);
@@ -1058,20 +953,7 @@ function BulkSendPage({ tronWeb, accountAddress, isViewerMode, t }) {
                                         </div>
                                     )}
 
-                                    {/* Rent toggle */}
-                                    <div className="form-check form-switch mt-2">
-                                        <input className="form-check-input" type="checkbox" id="bulk_rent_check"
-                                            checked={rentResources}
-                                            onChange={(e) => setRentResources(e.target.checked)}
-                                            disabled={sending || !needsRental} />
-                                        <label className="form-check-label font-14" htmlFor="bulk_rent_check"
-                                            style={{ cursor: needsRental ? "pointer" : "default", color: needsRental ? "inherit" : "#aaa" }}>
-                                            {needsRental
-                                                ? <><strong>Rent {deficit.toLocaleString()} energy</strong> with Brutus before sending{brutusCostTRX.gt(0) && <span style={{ color: "#555" }}> ({brutusCostTRX.toString()} TRX)</span>}</>
-                                                : <span style={{ color: "#aaa" }}>No rental needed — wallet energy is sufficient</span>
-                                            }
-                                        </label>
-                                    </div>
+                                    {/* Rent toggle removed — rental service disabled */}
                                 </div>
                             )}
 
@@ -1085,14 +967,12 @@ function BulkSendPage({ tronWeb, accountAddress, isViewerMode, t }) {
                                     <i className="bi bi-arrow-counterclockwise"></i> Clear
                                 </button>
                                 <button type="button"
-                                    className={`btn ms-auto ${rentResources ? "btn-warning" : "btn-success"}`}
+                                    className="btn btn-success ms-auto"
                                     disabled={sending || anyInsufficient}
                                     onClick={handleSend}>
                                     {sending
                                         ? <><img src="images/cargando.gif" height="20px" alt="" /> Sending…</>
-                                        : rentResources
-                                            ? <><i className="bi bi-lightning-charge-fill"></i> Rent &amp; Send ({validRows.length} recipients)</>
-                                            : <><i className="bi bi-send-fill"></i> Send all ({validRows.length} recipients)</>
+                                        : <><i className="bi bi-send-fill"></i> Send all ({validRows.length} recipients)</>
                                     }
                                 </button>
                             </div>

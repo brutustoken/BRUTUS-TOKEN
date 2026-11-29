@@ -266,9 +266,6 @@ class NFTs extends Component {
       LastWiner,
     })
 
-    let onSaleURI = config.NFT_API + "/lottery?ticket=" + totalNFT
-    let onSalemetadata = JSON.parse(await (await fetch(onSaleURI)).text());
-
     let onSale = <div className="col-md-6 col-sm-12" key={"tiket-onsale-" + totalNFT}>
       <div className="card">
         <div className="card-body">
@@ -277,7 +274,7 @@ class NFTs extends Component {
               <h4>Ticket #{totalNFT} FOR SALE</h4>
             </div>
             <div className="new-arrivals-img-contnent">
-              <img src={onSalemetadata.image} alt={onSalemetadata.name + " # " + onSalemetadata.number} className="img-thumbnail" style={{ cursor: 'pointer' }} onClick={() => this.abrirModalImagen(onSalemetadata.image)}></img>
+              <img src="images/loading-energy.gif" alt={"Ticket #" + totalNFT} className="img-thumbnail"></img>
             </div>
             <button className="btn btn-primary mt-1" onClick={() => this.preCompra()} >  {">>>"} {this.state.total + " "}TRX {"<<<"}</button>
           </div>

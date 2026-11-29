@@ -2,7 +2,6 @@ import React, { Component } from "react";
 import { withTranslation } from "react-i18next";
 
 import utils from "../services";
-import { config } from "../config/env";
 
 let nextUpdate = 0;
 let intervalId = null;
@@ -26,9 +25,6 @@ class Inicio extends Component {
       imagerobots: [],
     };
 
-    this.consultaPrecios = this.consultaPrecios.bind(this);
-    this.subeobaja = this.subeobaja.bind(this);
-    this.textoE = this.textoE.bind(this);
     this.estado = this.estado.bind(this);
   }
 
@@ -38,14 +34,10 @@ class Inicio extends Component {
 
     intervalId = setInterval(() => {
       if (Date.now() >= nextUpdate) {
-        if (!this.props.contrato.ready) {
-          nextUpdate = Date.now() + 3 * 1000;
-        } else {
-          nextUpdate = Date.now() + 60 * 1000;
-        }
+        nextUpdate = Date.now() + 120 * 1000;
         this.estado();
       }
-    }, 3 * 1000);
+    }, 60 * 1000);
   }
 
   componentWillUnmount() {
@@ -179,39 +171,7 @@ class Inicio extends Component {
     return resultado;
   }
 
-  async consultaPrecios() {
-    await fetch(config.BRUTUS_API + "precio/brut")
-      .then((response) => {
-        return response.json();
-      })
-      .then((data) => {
-        this.setState({
-          precioBrut: data.Data.usd,
-          varBrut: data.Data.v24h,
-        });
-      })
-      .catch((err) => {
-        console.log(err);
-      });
-
-    await fetch(config.BRUTUS_API + "precio/brst")
-      .then(async (r) => (await r.json()).Data)
-      .then((r) => {
-        //console.log(r)
-
-        this.setState({
-          precioTRX: r.usd / r.trx,
-          varBrst: r.v24h,
-          precioBrstUSD: r.usd,
-        });
-      })
-      .catch((err) => {
-        console.log(err);
-      });
-  }
-
   async estado() {
-    await this.consultaPrecios();
 
     let { contrato, accountAddress } = this.props;
 

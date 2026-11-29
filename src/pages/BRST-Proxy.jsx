@@ -210,14 +210,10 @@ class Staking extends Component {
     document.getElementById("tittle").innerText = t("brst.tittle");
     intervalId = setInterval(() => {
       if (Date.now() >= nextUpdate) {
-        if (!this.props.contrato.ready) {
-          nextUpdate = Date.now() + 3 * 1000;
-        } else {
-          nextUpdate = Date.now() + 60 * 1000;
-        }
+        nextUpdate = Date.now() + 120 * 1000;
         this.estado();
       }
-    }, 3 * 1000);
+    }, 60 * 1000);
   }
 
   componentWillUnmount() {
@@ -534,94 +530,6 @@ class Staking extends Component {
     let useTrx = (await this.costEnergy(eenergy)).toString(10);
     this.setState({ useTrx });
 
-    fetch(
-      config.BRUTUS_API +
-      "chartdata/brst?temporalidad=day&limite=" +
-      tiempoPromediado,
-    )
-      .then(async (r) => (await r.json()).Data)
-      .then((consulta) => {
-        if (consulta.length > 0) {
-          let promE7to1day = consulta.reduce(
-            (acc, item) => acc + item.value,
-            0,
-          );
-          promE7to1day = new BigNumber(
-            promE7to1day / consulta.length,
-          ).toNumber();
-
-          let crecimientoPorcentual = this.state.varBrst;
-
-          let valorInicial = 1;
-          let valorFinal = 1;
-          let dias = 2;
-          if (consulta.length >= 2) {
-            valorInicial = consulta[consulta.length - 1].value; // Primer valor del rango
-            valorFinal = consulta[0].value; // Ultimo valor del rango
-
-            crecimientoPorcentual =
-              ((valorFinal - valorInicial) / valorInicial);
-            crecimientoPorcentual = crecimientoPorcentual / consulta.length;
-
-            dias = consulta.length;
-          }
-
-          let crecimientoDiario = ((valorFinal / valorInicial) ** (1 / dias)) - 1;
-
-          const APR = new BigNumber(crecimientoDiario * 365 * 100).dp(2).toString(10)
-          const APY = new BigNumber(((1 + crecimientoDiario) ** (365)) - 1).multipliedBy(100).dp(2).toString(10);
-
-          let interesCompuesto =
-            (1 + crecimientoPorcentual / 100) ** tiempoPromediado;
-
-          crecimientoPorcentual = crecimientoPorcentual * 100
-
-          this.setState({
-            promE7to1day,
-            crecimientoPorcentual,
-            crecimientoDiario,
-            interesCompuesto,
-            APR,
-            APY,
-          });
-        }
-      })
-      .catch((e) => {
-        console.error(e);
-        return false;
-      });
-
-    fetch(config.BRUTUS_API + "chartdata/brst?temporalidad=day&limite=361")
-      .then(async (r) => (await r.json()).Data)
-      .then((consultaData) => {
-        if (consultaData.length > 0) {
-          earnings = [];
-
-          let dias = [1, 15, 30, 90, 180, 360];
-
-          for (let index = 0; index < dias.length; index++) {
-            earnings.push({
-              dias: dias[index],
-              trx:
-                misBRST * consultaData[0].value -
-                misBRST * consultaData[dias[index]].value,
-              diario:
-                (misBRST * consultaData[0].value -
-                  misBRST * consultaData[dias[index]].value) /
-                dias[index],
-            });
-          }
-
-          this.setState({
-            dataBRST: consultaData,
-          });
-        }
-      })
-      .catch((e) => {
-        console.error(e);
-        return [];
-      });
-
     contrato.BRST_TRX_Proxy.MIN_DEPOSIT()
       .call()
       .then((minCompra) => {
@@ -632,24 +540,6 @@ class Staking extends Component {
       .call()
       .then((depositoBRUT) => {
         this.setState({ depositoBRUT: utils.normalizarNumero(depositoBRUT) });
-      });
-
-    fetch(config.BRUTUS_API + "precio/usdt")
-      .then((r) => r.json())
-      .then((r) => {
-        this.setState({ precioUSDT: new BigNumber(r.Data.oneTron) });
-      })
-      .catch((e) => {
-        console.log(e);
-      });
-
-    fetch(config.BRUTUS_API + "precio/usdd")
-      .then((r) => r.json())
-      .then((r) => {
-        this.setState({ precioUSDD: new BigNumber(r.Data.oneTron) });
-      })
-      .catch((e) => {
-        console.log(e);
       });
 
     let deposito =
@@ -954,230 +844,63 @@ class Staking extends Component {
       globDepositos,
       total_required,
     });
-
-    let energyOn = false;
-    let energi = 0;
-
-    energyOn = await fetch(config.BOT_URL)
-      .then((r) => r.json())
-      .then((r) => r.available)
-      .catch(() => false);
-
-    if (energyOn) {
-      let consulta = await fetch(config.BOT_URL + "available").then((r) =>
-        r.json(),
-      );
-
-      if (consulta.av_energy.length > 0) {
-        energi = consulta.av_energy[0].available;
-      }
-
-      if (energi < consulta.total_energy_pool * 0.01) {
-        energyOn = false;
-      } else {
-        energyOn = true;
-      }
-    }
-
-    this.setState({
-      energyOn,
-    });
   }
 
   async preClaim(id) {
-    let { userEnergy, energyOn } = this.state;
     const { tronWeb, contrato, accountAddress, t } = this.props;
-    let eenergy = 0;
 
-    let inputs = [{ type: "uint256", value: id }];
+    let inputs = [
+      { type: "uint256", value: id },
+    ];
+
     let funcion = "retirar(uint256)";
     const options = {};
-    var transaccion = await tronWeb.transactionBuilder
-      .triggerConstantContract(
-        tronWeb.address.toHex(contrato.BRST_TRX_Proxy.address),
-        funcion,
-        options,
-        inputs,
-        tronWeb.address.toHex(accountAddress),
-      )
-      .catch(() => {
-        return {};
-      });
-
-    if (transaccion.energy_used) {
-      eenergy += transaccion.energy_used;
-    } else {
-      eenergy += 80000;
-    }
-
-    if (eenergy > userEnergy && energyOn) {
-      let requerido = eenergy - userEnergy;
-
-      if (requerido < 32000) {
-        requerido = 32000;
-      } else {
-        requerido += 1000;
-      }
-
-      let body = { resource: "energy", amount: requerido, duration: "5min" };
-      let consultaPrecio = await fetch(config.BOT_URL + "prices", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-      }).then((r) => r.json());
-
-      let precio = new BigNumber(consultaPrecio.price).dp(6);
-
-      let textoModal = t("brst.alert.energy", { returnObjects: true });
-
-      this.setState({
-        ModalTitulo: textoModal[0],
-        ModalBody: (
-          <>
-            {textoModal[1]}{" "}
-            <b>
-              {eenergy} {textoModal[2]}
-            </b>
-            {textoModal[3]}
-            <b>
-              {userEnergy} {textoModal[2]}
-            </b>{" "}
-            {textoModal[4]}{" "}
-            <b>
-              {requerido} {textoModal[2]}
-            </b>
-            {textoModal[5]}
-            <b>{precio.toString(10)} TRX</b>
-            {textoModal[6]}
-            <br></br>
-            <br></br>
-            <button
-              type="button"
-              className="btn btn-success"
-              onClick={async () => {
-                if (await this.rentEnergy(requerido)) {
-                  let inputs = [
-                    //{type: 'address', value: tronWeb.address.toHex("TTknL2PmKRSTgS8S3oKEayuNbznTobycvA")},
-                    { type: "uint256", value: id },
-                  ];
-
-                  let funcion = "retirar(uint256)";
-                  const options = {};
-                  let trigger =
-                    await tronWeb.transactionBuilder.triggerSmartContract(
-                      tronWeb.address.toHex(contrato.BRST_TRX_Proxy.address),
-                      funcion,
-                      options,
-                      inputs,
-                      tronWeb.address.toHex(accountAddress),
-                    );
-                  let transaction =
-                    await tronWeb.transactionBuilder.extendExpiration(
-                      trigger.transaction,
-                      180,
-                    );
-                  transaction = await window.tronLink.tronWeb.trx
-                    .sign(transaction)
-                    .catch((e) => {
-                      this.setState({
-                        ModalTitulo: "Error",
-                        ModalBody: e.toString(),
-                      });
-
-                      window.$("#mensaje-brst").modal("show");
-                    });
-                  transaction = await tronWeb.trx
-                    .sendRawTransaction(transaction)
-                    .then(() => {
-                      this.setState({
-                        ModalTitulo: "Result",
-                        ModalBody: (
-                          <>
-                            Retiro is Done {transaction.txid}
-                            <br></br>
-                            <br></br>
-                            <button
-                              type="button"
-                              className="btn btn-success"
-                              onClick={() => {
-                                window.$("#mensaje-brst").modal("hide");
-                              }}
-                            >
-                              {t("accept")}
-                            </button>
-                          </>
-                        ),
-                      });
-
-                      window.$("#mensaje-brst").modal("show");
-                    });
-                }
-              }}
-            >
-              {textoModal[7]}
-            </button>
-          </>
-        ),
-      });
-
-      window.$("#mensaje-brst").modal("show");
-    } else {
-      let inputs = [
-        //{type: 'address', value: tronWeb.address.toHex("TTknL2PmKRSTgS8S3oKEayuNbznTobycvA")},
-        { type: "uint256", value: id },
-      ];
-
-      let funcion = "retirar(uint256)";
-      const options = {};
-      let trigger = await tronWeb.transactionBuilder.triggerSmartContract(
-        tronWeb.address.toHex(contrato.BRST_TRX_Proxy.address),
-        funcion,
-        options,
-        inputs,
-        tronWeb.address.toHex(accountAddress),
-      );
-      let transaction = await tronWeb.transactionBuilder.extendExpiration(
-        trigger.transaction,
-        180,
-      );
-      transaction = await window.tronLink.tronWeb.trx
-        .sign(transaction)
-        .catch((e) => {
-          this.setState({
-            ModalTitulo: "Error",
-            ModalBody: e.toString(),
-          });
-
-          window.$("#mensaje-brst").modal("show");
+    let trigger = await tronWeb.transactionBuilder.triggerSmartContract(
+      tronWeb.address.toHex(contrato.BRST_TRX_Proxy.address),
+      funcion,
+      options,
+      inputs,
+      tronWeb.address.toHex(accountAddress),
+    );
+    let transaction = await tronWeb.transactionBuilder.extendExpiration(
+      trigger.transaction,
+      180,
+    );
+    transaction = await window.tronLink.tronWeb.trx
+      .sign(transaction)
+      .catch((e) => {
+        this.setState({
+          ModalTitulo: "Error",
+          ModalBody: e.toString(),
         });
-      transaction = await tronWeb.trx
-        .sendRawTransaction(transaction)
-        .then(() => {
-          this.setState({
-            ModalTitulo: "Result",
-            ModalBody: (
-              <>
-                Retiro is Done {transaction.txid}
-                <br></br>
-                <br></br>
-                <button
-                  type="button"
-                  className="btn btn-success"
-                  onClick={() => {
-                    window.$("#mensaje-brst").modal("hide");
-                  }}
-                >
-                  {t("accept")}
-                </button>
-              </>
-            ),
-          });
 
-          window.$("#mensaje-brst").modal("show");
+        window.$("#mensaje-brst").modal("show");
+      });
+    transaction = await tronWeb.trx
+      .sendRawTransaction(transaction)
+      .then(() => {
+        this.setState({
+          ModalTitulo: "Result",
+          ModalBody: (
+            <>
+              Retiro is Done {transaction.txid}
+              <br></br>
+              <br></br>
+              <button
+                type="button"
+                className="btn btn-success"
+                onClick={() => {
+                  window.$("#mensaje-brst").modal("hide");
+                }}
+              >
+                {t("accept")}
+              </button>
+            </>
+          ),
         });
-    }
+
+        window.$("#mensaje-brst").modal("show");
+      });
   }
 
   subeobaja(valor) {
@@ -1308,19 +1031,7 @@ class Staking extends Component {
   }
 
   async consultaPrecio() {
-    return await fetch(config.BRUTUS_API + "precio/brst")
-      .then(async (r) => (await r.json()).Data)
-      .then((r) => {
-        this.setState({
-          varBrst: r.v24h,
-        });
-
-        return r;
-      })
-      .catch((err) => {
-        console.log(err);
-        return 0;
-      });
+    return 0;
   }
 
   llenarBRST() {
@@ -1587,165 +1298,12 @@ class Staking extends Component {
     return energyRequired;
   }
 
-  async costEnergy(cantidad) {
-    cantidad = new BigNumber(cantidad).dp(0);
-
-    if (cantidad.toNumber() === 0) return new BigNumber(0);
-
-    let consulta = await fetch(config.BOT_URL + "prices", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        resource: "energy",
-        amount: cantidad.toString(10),
-        duration: "5min",
-      }),
-    })
-      .then((r) => r.json())
-      .catch((e) => {
-        console.log(e);
-        return false;
-      });
-
-    if (!consulta) return false;
-
-    let useTrx = new BigNumber(consulta.price).dp(6);
-
-    this.setState({ useTrx: useTrx.toString(10) });
-
-    return useTrx;
+  async costEnergy() {
+    return new BigNumber(0);
   }
 
-  async rentEnergy(cantidad) {
-    if (!BigNumber.isBigNumber(cantidad)) {
-      cantidad = new BigNumber(cantidad);
-    }
-
-    cantidad = cantidad.dp(0).toNumber();
-
-    const { tronWeb, accountAddress, t } = this.props;
-    let { energyOn } = this.state;
-
-    if (!energyOn) return false;
-
-    if (cantidad <= 0) return true;
-    if (cantidad < 32000) cantidad = 32000;
-
-    this.setState({
-      ModalTitulo: <>Transaction Alert {imgLoading}</>,
-      ModalBody: (
-        <>
-          sign the following transaction if you agree to pay for the energy
-          lease.
-        </>
-      ),
-    });
-
-    window.$("#mensaje-brst").modal("show");
-
-    let retorno = false;
-
-    let precio = await this.costEnergy(cantidad);
-
-    if (!precio) return false;
-
-    const unSignedTransaction = await tronWeb.transactionBuilder.sendTrx(
-      config.WALLET_API,
-      tronWeb.toSun(precio),
-      accountAddress,
-    );
-    // using adapter to sign the transaction
-    const signedTransaction = await window.tronWeb.trx
-      .sign(unSignedTransaction)
-      .catch((e) => {
-        this.setState({
-          ModalTitulo: "Transaction failed",
-          ModalBody: (
-            <>
-              {e.toString()}
-              <br></br>
-              <br></br>
-              <button
-                type="button"
-                className="btn btn-danger"
-                onClick={() => {
-                  window.$("#mensaje-brst").modal("hide");
-                }}
-              >
-                Close
-              </button>
-            </>
-          ),
-        });
-
-        window.$("#mensaje-brst").modal("show");
-        return false;
-      });
-    // broadcast the transaction
-
-    if (!signedTransaction) {
-      return false;
-    }
-
-    this.setState({
-      ModalTitulo: <>Processing your order {imgLoading}</>,
-      ModalBody: (
-        <>
-          One of our robots is going to pick up your energy to deliver it to you
-          as soon as possible, this will not take long please wait.
-        </>
-      ),
-    });
-
-    window.$("#mensaje-brst").modal("show");
-
-    let consulta2 = await utils.rentResource(
-      accountAddress,
-      "energy",
-      cantidad,
-      "5",
-      "min",
-      precio,
-      signedTransaction,
-    );
-
-    if (consulta2.result) {
-      this.setState({
-        ModalTitulo: t("brst.alert.done", { returnObjects: true })[0],
-        ModalBody: (
-          <>
-            {t("brst.alert.done", { returnObjects: true })[1]}
-            <br></br>
-            <button
-              type="button"
-              data-bs-dismiss="modal"
-              className="btn btn-success"
-            >
-              {t("brst.alert.done", { returnObjects: true })[2]}
-            </button>
-          </>
-        ),
-      });
-
-      window.$("#mensaje-brst").modal("show");
-
-      retorno = true;
-    } else {
-      this.setState({
-        ModalTitulo: t("brst.alert.error", { returnObjects: true })[0],
-        ModalBody: t("brst.alert.error", {
-          returnObjects: true,
-          hash: consulta2.hash,
-          msg: consulta2.msg,
-        })[1],
-      });
-
-      window.$("#mensaje-brst").modal("show");
-    }
-
-    return retorno;
+  async rentEnergy() {
+    return false;
   }
 
   async preExchange(rapida = false) {
@@ -2462,97 +2020,8 @@ class Staking extends Component {
     );
     cursor.lineY.set("visible", false);
 
-    // Generate random data
-    let downColor = root.interfaceColors.get("negative");
-    let upColor = root.interfaceColors.get("positive");
-
-    let previousValue = 0;
-    let previousColor;
-    let previousDataObj;
-
-    function generateData(data, alt) {
-      let value = data.value;
-      if (alt) {
-        let encontrado = data.valor_alt.find((obj) => obj.coin === alt);
-
-        if (encontrado) {
-          value = encontrado.valor;
-        } else {
-          value = 0;
-        }
-      }
-
-      let color = downColor;
-
-      if (value >= previousValue) {
-        color = upColor;
-      }
-
-      previousValue = value;
-
-      let dataObj = { date: data.date, value: value, color: color }; // color will be used for tooltip background
-
-      // only if changed
-      if (color !== previousColor) {
-        if (!previousDataObj) {
-          previousDataObj = dataObj;
-        }
-        previousDataObj.strokeSettings = { stroke: color };
-      }
-
-      previousDataObj = dataObj;
-      previousColor = color;
-
-      return dataObj;
-    }
-
-    let lastPrice = precioBrst;
-
-    switch (selector) {
-      case "usdt":
-        lastPrice = lastPrice * precioUSDT;
-        break;
-
-      case "usdd":
-        lastPrice = lastPrice * precioUSDD;
-        break;
-
-      default:
-        selector = false;
-        break;
-    }
-    let lastData = { date: Date.now(), value: lastPrice };
-
-    //console.log(lastData)
-
-    async function generateDatas(count) {
-      let consulta = await fetch(
-        config.BRUTUS_API +
-        "chartdata/brst?temporalidad=" +
-        temporalidad +
-        "&limite=" +
-        count,
-      )
-        .then(async (r) => (await r.json()).Data)
-        .catch(() => {
-          return false;
-        });
-
-      if (consulta) {
-        previousValue = 0;
-        previousColor = "";
-        previousDataObj = "";
-        let data = [];
-        for (var i = consulta.length - 1; i >= 0; --i) {
-          data.push(generateData(consulta[i], selector));
-        }
-
-        data.push(lastData);
-
-        return data;
-      } else {
-        return false;
-      }
+    async function generateDatas() {
+      return false;
     }
 
     // Create axes
