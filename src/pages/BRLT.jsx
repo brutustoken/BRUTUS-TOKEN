@@ -571,7 +571,14 @@ class NFTs extends Component {
 
     return (
       <>
-
+        <div className="row page-titles mx-0">
+          <div className="col-sm-6 p-md-0">
+            <div className="welcome-text">
+              <h4>Brutus Lottery</h4>
+              <p className="mb-0">Compra de tickets y sorteos on-chain</p>
+            </div>
+          </div>
+        </div>
         <div className="row">
           <div className="col-xl-12">
             <div className="card">

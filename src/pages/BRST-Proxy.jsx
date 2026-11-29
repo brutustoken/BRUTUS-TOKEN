@@ -208,6 +208,7 @@ class Staking extends Component {
     const { t } = this.props;
     //document.title = "BRST | Brutus.Finance"
     document.getElementById("tittle").innerText = t("brst.tittle");
+    this.estado();
     intervalId = setInterval(() => {
       if (Date.now() >= nextUpdate) {
         nextUpdate = Date.now() + 120 * 1000;
@@ -1428,7 +1429,7 @@ class Staking extends Component {
         ModalTitulo: "ALERT",
         ModalBody: (
           <>
-            Sorry, you don't have enough{" "}
+            Sorry, you don&apos;t have enough{" "}
             {await contract_base_token.name().call()} to complete this
             operation.
           </>
@@ -2260,6 +2261,14 @@ class Staking extends Component {
 
     return (
       <>
+        <div className="row page-titles mx-0">
+          <div className="col-sm-6 p-md-0">
+            <div className="welcome-text">
+              <h4>BRST Staking</h4>
+              <p className="mb-0">Staking BRST / TRX con el contrato</p>
+            </div>
+          </div>
+        </div>
         <div className="row">
           <div className="col-xl-12">
             <div className="tab-content" id="nav-tabContent">

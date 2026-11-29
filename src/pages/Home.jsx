@@ -2,6 +2,7 @@ import React, { Component } from "react";
 import { withTranslation } from "react-i18next";
 
 import utils from "../services";
+import { config } from "../config/env";
 
 let nextUpdate = 0;
 let intervalId = null;
@@ -31,6 +32,8 @@ class Inicio extends Component {
   componentDidMount() {
     const { t } = this.props;
     document.getElementById("tittle").innerText = t("inicio.tittle");
+
+    this.estado();
 
     intervalId = setInterval(() => {
       if (Date.now() >= nextUpdate) {
@@ -175,15 +178,25 @@ class Inicio extends Component {
 
     let { contrato, accountAddress } = this.props;
 
-    if (!contrato.ready) return;
+    if (
+      !contrato.ready ||
+      !contrato.BRST_TRX_Proxy ||
+      !contrato.BRST ||
+      !contrato.BRUT
+    )
+      return;
 
     //console.log(this.props.tronWeb.createRandom({path: "m/44'/195'/0'/0/0", extraEntropy: 'alajuacdand', locale: 'en'}))
-    let precioBrst = utils.normalizarNumero(
-      await contrato.BRST_TRX_Proxy.RATE().call(),
-    );
-    this.setState({
-      precioBrst: precioBrst,
-    });
+    try {
+      let precioBrst = utils.normalizarNumero(
+        await contrato.BRST_TRX_Proxy.RATE().call(),
+      );
+      this.setState({
+        precioBrst: precioBrst,
+      });
+    } catch (error) {
+      console.error("Error leyendo RATE:", error);
+    }
 
     contrato.BRST.balanceOf(accountAddress)
       .call()
@@ -200,19 +213,23 @@ class Inicio extends Component {
       .catch(console.error);
 
     if (accountAddress !== "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb") {
-      contrato.BRGY.balanceOf(accountAddress)
-        .call()
-        .then((result) => {
-          this.setState({ misBRGY: utils.normalizarNumero(result, 0) });
-        })
-        .catch(console.error);
+      if (contrato.BRGY) {
+        contrato.BRGY.balanceOf(accountAddress)
+          .call()
+          .then((result) => {
+            this.setState({ misBRGY: utils.normalizarNumero(result, 0) });
+          })
+          .catch(console.error);
+      }
 
-      contrato.BRLT.balanceOf(accountAddress)
-        .call()
-        .then((result) => {
-          this.setState({ misBRLT: utils.normalizarNumero(result, 0) });
-        })
-        .catch(console.error);
+      if (contrato.BRLT) {
+        contrato.BRLT.balanceOf(accountAddress)
+          .call()
+          .then((result) => {
+            this.setState({ misBRLT: utils.normalizarNumero(result, 0) });
+          })
+          .catch(console.error);
+      }
     }
   }
 
@@ -259,6 +276,14 @@ class Inicio extends Component {
 
     return (
       <>
+        <div className="row page-titles mx-0">
+          <div className="col-sm-6 p-md-0">
+            <div className="welcome-text">
+              <h4>Wallet / Billetera</h4>
+              <p className="mb-0">Saldos de tus tokens Brutus</p>
+            </div>
+          </div>
+        </div>
         <div className="row">
           <div className="col-12">
             <div className="card">
@@ -477,6 +502,38 @@ class Inicio extends Component {
                     </div>
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="row">
+          <div className="col-12">
+            <div className="card">
+              <div className="card-header">
+                <h4 className="card-title">Smart Contracts</h4>
+              </div>
+              <div className="card-body">
+                <p>
+                  <b>BRUT:</b>{" "}
+                  <a target="_blank" rel="noopener noreferrer" href={"https://tronscan.org/#/contract/" + config.BRUT + "/code"}>
+                    {config.BRUT}
+                  </a>
+                  <br></br>
+                  <b>BRST:</b>{" "}
+                  <a target="_blank" rel="noopener noreferrer" href={"https://tronscan.org/#/contract/" + config.BRST + "/code"}>
+                    {config.BRST}
+                  </a>
+                  <br></br>
+                  <b>BRGY:</b>{" "}
+                  <a target="_blank" rel="noopener noreferrer" href={"https://tronscan.org/#/contract/" + config.BRGY + "/code"}>
+                    {config.BRGY}
+                  </a>
+                  <br></br>
+                  <b>BRLT:</b>{" "}
+                  <a target="_blank" rel="noopener noreferrer" href={"https://tronscan.org/#/contract/" + config.BRLT + "/code"}>
+                    {config.BRLT}
+                  </a>
+                </p>
               </div>
             </div>
           </div>

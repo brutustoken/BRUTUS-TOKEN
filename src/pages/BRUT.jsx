@@ -81,9 +81,6 @@ const BrutComponent = (props) => {
     isMountedRef.current = true;
     document.title = "BRUT | Brutus Token";
 
-    grafico(1000, "day", 30);
-    consultarPrecio();
-
     intervalRef.current = setInterval(() => {
       if (Date.now() >= nextUpdateRef.current) {
         nextUpdateRef.current = Date.now() + 120 * 1000;
@@ -563,6 +560,15 @@ const BrutComponent = (props) => {
   const consultarPrecio = async () => {
     return;
   };
+
+  // Carga inicial (después de declarar grafico/consultarPrecio/estado)
+  useEffect(() => {
+    if (!isMountedRef.current) return;
+    grafico(1000, "day", 30);
+    consultarPrecio();
+    estado();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   /*
     const ajustarRate = async () => {
       const { contrato, accountAddress, tronWeb } = props;
@@ -618,6 +624,14 @@ const BrutComponent = (props) => {
 
   return (
     <>
+      <div className="row page-titles mx-0">
+        <div className="col-sm-6 p-md-0">
+          <div className="welcome-text">
+            <h4>BRUT / USDT</h4>
+            <p className="mb-0">Compra y venta directa con el contrato</p>
+          </div>
+        </div>
+      </div>
       <div className="row">
         <div className="col-xl-12">
           <div className="tab-content" id="nav-tabContent">

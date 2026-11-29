@@ -31,8 +31,52 @@ const BBSEND = React.lazy(() => import("./pages/BBSEND.jsx"));
 import { config } from "./config/env.js";
 
 const addressDefault = "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb";
-const imgLoading = (
-  <img src="images/cargando.gif" height="20px" alt="loading..." />
+
+const loaderStyles = `
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes brutusDotPulse {
+  0%, 80%, 100% { opacity: 0.15; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-3px); }
+}
+.brutus-dots span {
+  display: inline-block;
+  animation: brutusDotPulse 1.4s infinite ease-in-out;
+}
+.brutus-dots span:nth-child(1) { animation-delay: 0s; }
+.brutus-dots span:nth-child(2) { animation-delay: 0.2s; }
+.brutus-dots span:nth-child(3) { animation-delay: 0.4s; }
+`;
+
+const LoadingDots = ({ label = "Cargando" }) => (
+  <>
+    <style>{loaderStyles}</style>
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "8px",
+        fontWeight: 600,
+      }}
+    >
+      <span
+        style={{
+          width: "14px",
+          height: "14px",
+          borderRadius: "50%",
+          border: "2px solid #7c3aed",
+          borderTopColor: "transparent",
+          display: "inline-block",
+          animation: "spin 0.9s linear infinite",
+        }}
+      />
+      {label}
+      <span className="brutus-dots">
+        <span>.</span>
+        <span>.</span>
+        <span>.</span>
+      </span>
+    </span>
+  </>
 );
 
 const cookies = new Cookies(null, { path: "/", maxAge: 60 * 60 * 24 * 30 });
@@ -362,6 +406,11 @@ const App = ({ i18n, t }) => {
       } catch (error) {
         console.error("Error loading contracts:", error);
         //throw new Error("")
+      } finally {
+        if (mountedRef.current) {
+          contrato.ready = true;
+          setState((prev) => ({ ...prev, contrato }));
+        }
       }
     },
     [state.contrato],
@@ -373,7 +422,12 @@ const App = ({ i18n, t }) => {
 
     const initialize = async () => {
       // Wait for TronWeb to be available
-      const tronWebInstance = await utils.getTronweb(addressDefault);
+      let tronWebInstance = null;
+      try {
+        tronWebInstance = await utils.getTronweb(addressDefault);
+      } catch (e) {
+        console.error("Error initializing TronWeb:", e);
+      }
 
       if (!mountedRef.current) return;
 
@@ -472,12 +526,11 @@ const App = ({ i18n, t }) => {
                 >
                   <div className="col-sm-8">
                     <h1>
-                      {t("preLoad", { returnObjects: true })?.[0] || "Loading"}
-                      {imgLoading}
+                      <LoadingDots label="Cargando" />
                     </h1>
                     <p>
                       {t("preLoad", { returnObjects: true })?.[1] ||
-                        "Please wait while we load the application..."}
+                        "Preparando conexión con la red TRON..."}
                     </p>
                     {tronlink.viewer && (
                       <p
@@ -487,8 +540,8 @@ const App = ({ i18n, t }) => {
                           marginTop: "1em",
                         }}
                       >
-                        Loading in viewer mode - Connect your wallet to perform
-                        transactions
+                        Modo lectura - conecta tu billetera para firmar
+                        transacciones.
                       </p>
                     )}
                   </div>
@@ -627,15 +680,15 @@ const App = ({ i18n, t }) => {
          return (
            <>
              <SEO
-               title="Brutus | Decentralized Energy & Bandwidth Rental Platform"
-               description="Brutus is a decentralized platform for renting energy and bandwidth on the Tron network. We offer a user-friendly interface and competitive prices for all your resource rental needs."
+               title="Wallet Dashboard | Track Your Brutus Finance Portfolio"
+               description="View your token balances, NFT holdings, and staking positions on Brutus Finance. Monitor BRUT, BRST, BRGY, and BRLT assets in one secure dashboard."
                image="banner.jpg"
              />
-             <EBOT {...pageProps} />
+             <Home {...pageProps} />
            </>
          );
      }
-  };
+   };
 
   const { ruta, msj } = state;
 

@@ -20,6 +20,8 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { withTranslation } from "react-i18next";
 import BigNumber from "bignumber.js";
 
+import { config } from "../config/env";
+
 // ── Minimal TRC-20 ABI ─────────────────────────────────────────────────────────
 const TRC20_ABI = [
     {
@@ -1147,6 +1149,27 @@ function BulkSendPage({ tronWeb, accountAddress, isViewerMode, t }) {
                     </div>
                 </div>
             )}
+
+            {/* ── Smart Contracts ── */}
+            <div className="col-12">
+                <div className="card">
+                    <div className="card-header">
+                        <h4 className="card-title">Smart Contracts</h4>
+                    </div>
+                    <div className="card-body">
+                        <p>
+                            <b>USDT:</b>{" "}
+                            <a target="_blank" rel="noopener noreferrer" href={"https://tronscan.org/#/contract/" + config.USDT + "/code"}>{config.USDT}</a>
+                            <br></br>
+                            <b>BRUT:</b>{" "}
+                            <a target="_blank" rel="noopener noreferrer" href={"https://tronscan.org/#/contract/" + config.BRUT + "/code"}>{config.BRUT}</a>
+                            <br></br>
+                            <b>BRST:</b>{" "}
+                            <a target="_blank" rel="noopener noreferrer" href={"https://tronscan.org/#/contract/" + config.BRST + "/code"}>{config.BRST}</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
 
             {/* ── Modal ── */}
             <div className="modal fade" id="mensaje-bbsend"

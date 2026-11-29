@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { withTranslation } from 'react-i18next';
+import { config } from "../config/env";
 
 const Galeria = ({ accountAddress, contrato, isViewerMode }) => {
   const [state, setState] = useState({
@@ -229,9 +230,33 @@ const Galeria = ({ accountAddress, contrato, isViewerMode }) => {
     };
   }, [contrato?.ready, accountAddress, fetchNFTData]);
 
+  const contractsCard = (
+    <div className="row">
+      <div className="col-12">
+        <div className="card">
+          <div className="card-header">
+            <h4 className="card-title">Smart Contracts</h4>
+          </div>
+          <div className="card-body">
+            <p>
+              <b>BRGY NFT:</b>{" "}
+              <a target="_blank" rel="noopener noreferrer" href={"https://tronscan.org/#/contract/" + config.BRGY + "/code"}>
+                {config.BRGY}
+              </a>
+              <br></br>
+              <b>Mystery Box:</b>{" "}
+              <a target="_blank" rel="noopener noreferrer" href={"https://tronscan.org/#/contract/" + config.SC3 + "/code"}>
+                {config.SC3}
+              </a>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
   // Render loading state
-  if (state.loading && state.imagerobots.length === 0) {
-    return (
+  if (state.loading && state.imagerobots.length === 0) {    return (
       <>
         <div className="row page-titles mx-0">
           <div className="col-sm-6 p-md-0">
@@ -266,6 +291,7 @@ const Galeria = ({ accountAddress, contrato, isViewerMode }) => {
             </div>
           </div>
         </div>
+        {contractsCard}
       </>
     );
   }
@@ -310,6 +336,7 @@ const Galeria = ({ accountAddress, contrato, isViewerMode }) => {
             </div>
           </div>
         </div>
+        {contractsCard}
       </>
     );
   }
@@ -359,6 +386,7 @@ const Galeria = ({ accountAddress, contrato, isViewerMode }) => {
             </div>
           </div>
         </div>
+        {contractsCard}
       </>
     );
   }
@@ -387,6 +415,7 @@ const Galeria = ({ accountAddress, contrato, isViewerMode }) => {
       <div className="row">
         {state.imagerobots}
       </div>
+      {contractsCard}
     </>
   );
 };
